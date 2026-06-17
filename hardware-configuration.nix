@@ -8,8 +8,9 @@
     [ (modulesPath + "/installer/scan/not-detected.nix")
     ];
 
-  boot.initrd.availableKernelModules = [ "xhci_pci" "thunderbolt" "nvme" "usbhid" "rtsx_usb_sdmmc" ];
-  boot.initrd.kernelModules = [ ];
+  # boot.kernelPackages = pkgs.linuxPackages_latest;
+  boot.initrd.availableKernelModules = [ "xhci_pci" "thunderbolt" "nvme" "usb_storage" "usbhid" "sd_mod" "rtsx_usb_sdmmc" ];
+  boot.initrd.kernelModules = [ "i915" ];
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
@@ -24,10 +25,63 @@
       options = [ "fmask=0077" "dmask=0077" ];
     };
 
-  swapDevices =
+  fileSystems."/mnt/stored_imp_files" =
+    {
+      device = "/dev/disk/by-uuid/92A816A5A81687BD";
+      fsType = "ntfs-3g";
+      options = [ "rw" "uid=1000" "gid=100" "umask=0022" "nofail" ];
+    };
+
+    swapDevices =
     [ { device = "/dev/disk/by-uuid/5ea4706a-548d-4563-9330-632b27708d3d"; }
     ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+
+  # Required for many Wi-Fi/Bluetooth combo cards to load properly
+  hardware.enableAllFirmware = true;
+
+  # Bluetooth configuration
+  hardware.bluetooth = {
+    enable = true;
+    powerOnBoot = true;
+    settings = {
+
+      General = {
+        # Shows battery charge of connected devices on supported
+        # Bluetooth adapters. Defaults to 'false'.
+        Experimental = true;
+        # When enabled other devices can connect faster to us, however
+        # the tradeoff is increased power consumption. Defaults to
+        # 'false'.
+        FastConnectable = true;
+      };
+      Policy = {
+        # Enable all controllers when they are found. This includes
+        # adapters present on start as well as adapters that are plugged
+        # in later on. Defaults to 'true'.
+        AutoEnable = true;
+      };
+    };
+  };
+
+  # hardware configuration for DaVinci Resolve Intel Cards
+  hardware.graphics = {
+    # Enable OpenGL & appropriate drivers
+    enable = true;
+    enable32Bit = true;
+    extraPackages = with pkgs; [
+      intel-compute-runtime # For Intel 12th Gen and newer
+      # intel-compute-runtime-legacy1 # For Intel Gen 8, 9, 11
+      intel-media-driver # Crucial: Gives DaVinci Resolve the OpenCL calculation layer it needs for Intel
+      vpl-gpu-rt # Video hardware acceleration layers
+      # mesa.opencl # Enables Rusticl (OpenCL) support
+    ];
+
+    extraPackages32 = with pkgs; [
+      intel-media-driver
+    ];
+  };
+
 }
